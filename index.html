@@ -5034,14 +5034,15 @@ function _renderFatAnaliseImpl(){
       const varPctPP=(pctAnterior!==null&&aluguel>0)?(pct-pctAnterior):null;
       if(aluguel>0)pctAnterior=pct;
       // Para o indicador de %, subir é RUIM (mais aluguel sobre o faturamento) — cores invertidas de propósito
-      const badgePct=varPctPP===null?'':`<span style="display:inline-block;background:${varPctPP>0?'#fbe4e4':'#e3f7ee'};color:${varPctPP>0?'#a32d2d':'#0d6e4e'};font-weight:700;font-size:9px;padding:0 5px;border-radius:8px;margin-left:5px;white-space:nowrap">${varPctPP>0?'+':''}${varPctPP.toFixed(1)}p.p.</span>`;
+      const badgePct=varPctPP===null?'—':`<span style="display:inline-block;background:${varPctPP>0?'#fbe4e4':'#e3f7ee'};color:${varPctPP>0?'#a32d2d':'#0d6e4e'};font-weight:700;font-size:11px;padding:2px 9px;border-radius:10px;white-space:nowrap">${varPctPP>0?'+':''}${varPctPP.toFixed(1)}p.p. ${varPctPP>0?'▲':(varPctPP<0?'▼':'')}</span>`;
       return`<tr id="fat-row-${f.id}">
         <td style="padding:9px 12px;font-size:13.5px;position:sticky;left:0;background:#fff;border-right:2px solid #2d5be3">${i===0?`<strong style="color:#1a3db8;font-size:14px">${loja}</strong>`:''}</td>
         <td style="padding:9px 12px;font-size:13.5px;text-align:center;color:#2d5be3;font-weight:700">${i===0?f.ano:''}</td>
         <td style="padding:9px 12px;font-size:13.5px">${f.mes.charAt(0)+f.mes.slice(1).toLowerCase()}</td>
         <td class="tn" style="padding:9px 12px;font-size:13.5px">${fBR(f.valor)}</td>
         <td class="tn" style="padding:9px 12px;font-size:13.5px">${aluguel>0?fBR(aluguel):'—'}</td>
-        <td style="padding:9px 12px;font-size:13.5px;text-align:center;font-weight:700;color:${aluguel>0?corPct(pct):'#c3c7dd'};white-space:nowrap">${aluguel>0?`${pct.toFixed(1)}% <span style="font-weight:600;font-size:11px;opacity:.85">· ${insightPct(pct)}</span>${badgePct}`:'—'}</td>
+        <td style="padding:9px 12px;font-size:13.5px;text-align:center;font-weight:700;color:${aluguel>0?corPct(pct):'#c3c7dd'};white-space:nowrap">${aluguel>0?`${pct.toFixed(1)}% <span style="font-weight:600;font-size:11px;opacity:.85">· ${insightPct(pct)}</span>`:'—'}</td>
+        <td style="padding:9px 12px;text-align:center">${aluguel>0?badgePct:'<span style="color:#c3c7dd">—</span>'}</td>
         <td style="padding:9px 12px;text-align:center;white-space:nowrap">
           ${podeEditarFat()?`<button class="btn btn-ghost btn-sm" style="padding:3px 8px;font-size:12px" onclick="editarFaturamento('${f.id}')">✏️</button>
           <button class="btn btn-danger" style="padding:3px 9px;font-size:12px" onclick="delFaturamento('${f.id}')">✕</button>`:'<span style="color:var(--ink3);font-size:11px">—</span>'}
@@ -5073,6 +5074,7 @@ function _renderFatAnaliseImpl(){
       <td class="tn" style="padding:9px 12px;font-size:13.5px;font-weight:700;color:#1a3db8;background:${subBg}">${subAl>0?fBR(subAl):'—'}</td>
       <td style="padding:9px 12px;text-align:center;font-weight:700;font-size:13.5px;color:${subAl>0?corPct(subPct):'#8b90ad'};background:${subBg}">${subAl>0?subPct.toFixed(1)+'%':'—'}</td>
       <td style="padding:9px 12px;background:${subBg}"></td>
+      <td style="padding:9px 12px;background:${subBg}"></td>
     </tr>`;
     const totBg='#1a3db8';
     const totalLoja=`<tr>
@@ -5081,8 +5083,9 @@ function _renderFatAnaliseImpl(){
       <td class="tn" style="padding:10px 12px;font-size:13.5px;font-weight:700;color:#fff;background:${totBg}">${subAl>0?fBR(subAl):'—'}</td>
       <td style="padding:10px 12px;text-align:center;font-weight:700;font-size:13.5px;color:#fff;background:${totBg}">${subAl>0?subPct.toFixed(1)+'%':'—'}</td>
       <td style="padding:10px 12px;background:${totBg}"></td>
+      <td style="padding:10px 12px;background:${totBg}"></td>
     </tr>`;
-    return trs+subtotal+totalLoja+`<tr><td colspan="7" style="height:8px;background:transparent;border:none"></td></tr>`;
+    return trs+subtotal+totalLoja+`<tr><td colspan="8" style="height:8px;background:transparent;border:none"></td></tr>`;
   }).join('');
 
   const pctGeral=totFatGeral>0?(totAlGeral/totFatGeral*100):0;
@@ -5094,6 +5097,7 @@ function _renderFatAnaliseImpl(){
     <td class="tn" style="padding:11px 12px;font-weight:700;font-size:14.5px;color:#fff;background:${geralBg}">${fBR(totFatGeral)}</td>
     <td class="tn" style="padding:11px 12px;font-weight:700;font-size:14.5px;color:#fff;background:${geralBg}">${totAlGeral>0?fBR(totAlGeral):'—'}</td>
     <td style="padding:11px 12px;text-align:center;font-weight:700;font-size:14.5px;color:#fff;background:${geralBg}">${totAlGeral>0?pctGeral.toFixed(1)+'%':'—'}</td>
+    <td style="padding:11px 12px;background:${geralBg}"></td>
     <td style="padding:11px 12px;background:${geralBg}"></td>
   </tr>`;
 
@@ -5114,6 +5118,7 @@ function _renderFatAnaliseImpl(){
       <th style="background:#2d5be3;color:#fff;position:sticky;top:0;z-index:11;text-align:right;padding:10px 12px;font-size:12px;letter-spacing:.02em">FATURAMENTO</th>
       <th style="background:#2d5be3;color:#fff;position:sticky;top:0;z-index:11;text-align:right;padding:10px 12px;font-size:12px;letter-spacing:.02em">ALUGUEL</th>
       <th style="background:#0d9e6e;color:#fff;position:sticky;top:0;z-index:11;text-align:center;padding:10px 12px;font-size:12px;letter-spacing:.02em" title="Percentual do aluguel sobre o faturamento da loja no mês.&#10;🟢 até 10% = Saudável&#10;🟡 10–15% = Atenção&#10;🔴 acima de 15% = Alerta (custo de ocupação elevado)">% ALUGUEL/FAT ⓘ</th>
+      <th style="background:#0d9e6e;color:#fff;position:sticky;top:0;z-index:11;text-align:center;padding:10px 12px;font-size:12px;letter-spacing:.02em" title="Variação em pontos percentuais (p.p.) do indicador Aluguel/Faturamento vs. o mês anterior da mesma loja.&#10;🔴 subiu = piorou (aluguel pesando mais)&#10;🟢 caiu = melhorou">VARIAÇÃO %▼▲</th>
       <th style="background:#2d5be3;color:#fff;position:sticky;top:0;z-index:11;min-width:40px;padding:10px 12px"></th>
     </tr></thead><tbody>${blocos}${totalGeralRow}</tbody></table></div>
   <div style="font-size:11px;color:var(--ink3);margin-top:.5rem">🟢 até 10% Saudável · 🟡 10–15% Atenção · 🔴 acima de 15% Alerta (custo de ocupação elevado, pode indicar necessidade de renegociação) — o valor do aluguel é somado automaticamente de todos os lançamentos da loja no mês.</div>`;
