@@ -733,7 +733,7 @@ tbody tr:hover td{background:var(--bg)}
             <div class="card" style="margin-bottom:1rem">
               <div class="card-body">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
-                  <div style="font-weight:700;font-size:13px">📈 Análise Executiva — Faturamento × Aluguel</div>
+                  <div style="font-weight:700;font-size:13px">📈 Análise Executiva — Faturamento × Aluguel Acumulado Anual</div>
                   <div class="filters" style="margin:0">
                     <div class="fg"><label class="fl">Grupo</label><select class="fc" id="fr-grupo" onchange="renderFatRelatorio()">
                       <option value="">Todos os grupos</option>
@@ -5304,7 +5304,7 @@ function _renderFatRelatorioImpl(){
           <th style="background:#1a3db8;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:left">LOJA</th>
           <th style="background:#2d5be3;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:right">FATURAMENTO</th>
           <th style="background:#2d5be3;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:right">ALUGUEL</th>
-          <th style="background:#0d9e6e;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:center">% ALUGUEL/FAT</th>
+          <th style="background:#0d9e6e;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:center">% ALUGUEL/FAT ACUMULADO ANUAL</th>
           <th style="background:#0d9e6e;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:center">STATUS</th>
         </tr></thead>
         <tbody>${ranking.map((r,i)=>`<tr style="${i%2===1?'background:#f8f9ff':''}">
@@ -5313,7 +5313,15 @@ function _renderFatRelatorioImpl(){
           <td class="tn" style="padding:7px 10px;font-size:12.5px">${fBR(r.totAl)}</td>
           <td style="padding:7px 10px;font-size:12.5px;text-align:center;font-weight:700;color:${corPct(r.pct)}">${r.pct.toFixed(1)}%</td>
           <td style="padding:7px 10px;font-size:12px;text-align:center">${statusPct(r.pct)}</td>
-        </tr>`).join('')}</tbody>
+        </tr>`).join('')}
+        <tr>
+          <td style="padding:9px 10px;font-size:13px;font-weight:700;color:#fff;background:#1a3db8">TOTAL GERAL</td>
+          <td class="tn" style="padding:9px 10px;font-size:13px;font-weight:700;color:#fff;background:#1a3db8">${fBR(totFatGeral)}</td>
+          <td class="tn" style="padding:9px 10px;font-size:13px;font-weight:700;color:#fff;background:#1a3db8">${fBR(totAlGeral)}</td>
+          <td style="padding:9px 10px;font-size:13px;text-align:center;font-weight:700;color:#fff;background:#1a3db8">${pctMedio.toFixed(1)}%</td>
+          <td style="padding:9px 10px;font-size:12.5px;text-align:center;font-weight:700;color:#fff;background:#1a3db8">${statusPct(pctMedio)}</td>
+        </tr>
+        </tbody>
       </table></div>
     </div>
   </div>`;
@@ -5359,7 +5367,7 @@ function exportFatRelatorioPDF(){
   </style></head><body>
   <div class="tip">⚠️ Ativar <strong>Gráficos de plano de fundo</strong> para cores<button onclick="window.print()">🖨️ Salvar PDF</button></div>
   <div class="header">
-    <div><div class="logo">🏢 ${tituloGrupo}</div><div class="sub">ALUGUÉIS — Relatório Executivo • Faturamento × Aluguel${mesesSel&&mesesSel.length?' • '+mesesSel.map(m=>m.charAt(0)+m.slice(1).toLowerCase()).join(', '):''} • ${ano}</div></div>
+    <div><div class="logo">🏢 ${tituloGrupo}</div><div class="sub">ALUGUÉIS — Relatório Executivo • Faturamento × Aluguel Acumulado Anual${mesesSel&&mesesSel.length?' • '+mesesSel.map(m=>m.charAt(0)+m.slice(1).toLowerCase()).join(', '):''} • ${ano}</div></div>
     <div class="meta">Gerado em:<br>${new Date().toLocaleString('pt-BR')}</div>
   </div>
   <div class="badges">
@@ -5391,7 +5399,7 @@ function exportFatRelatorioPDF(){
       <th style="background:#1a3db8;color:#fff">LOJA</th>
       <th style="background:#2d5be3;color:#fff;text-align:right">FATURAMENTO</th>
       <th style="background:#2d5be3;color:#fff;text-align:right">ALUGUEL</th>
-      <th style="background:#0d9e6e;color:#fff;text-align:center">% ALUGUEL/FAT</th>
+      <th style="background:#0d9e6e;color:#fff;text-align:center">% ALUGUEL/FAT ACUMULADO ANUAL</th>
       <th style="background:#0d9e6e;color:#fff;text-align:center">STATUS</th>
     </tr></thead>
     <tbody>${ranking.map((r,i)=>`<tr style="background-color:${i%2===1?'#f8f9ff':'#fff'}">
@@ -5400,7 +5408,15 @@ function exportFatRelatorioPDF(){
       <td style="text-align:right">${fBR(r.totAl)}</td>
       <td style="text-align:center;font-weight:700;color:${corPct(r.pct)}">${r.pct.toFixed(1)}%</td>
       <td style="text-align:center">${statusPct(r.pct)}</td>
-    </tr>`).join('')}</tbody>
+    </tr>`).join('')}
+    <tr>
+      <td style="font-weight:700;color:#fff;background-color:#1a3db8">TOTAL GERAL</td>
+      <td style="text-align:right;font-weight:700;color:#fff;background-color:#1a3db8">${fBR(totFatGeral)}</td>
+      <td style="text-align:right;font-weight:700;color:#fff;background-color:#1a3db8">${fBR(totAlGeral)}</td>
+      <td style="text-align:center;font-weight:700;color:#fff;background-color:#1a3db8">${pctMedio.toFixed(1)}%</td>
+      <td style="text-align:center;font-weight:700;color:#fff;background-color:#1a3db8">${statusPct(pctMedio)}</td>
+    </tr>
+    </tbody>
   </table>
   <div class="footer">ALUGUÉIS — TOP Internacional · gestao-alugueis-pi.vercel.app · ${new Date().toLocaleDateString('pt-BR')}</div>
   </body></html>`;
