@@ -5016,6 +5016,12 @@ function _renderFatAnaliseImpl(){
 
   const lojasU=[...new Set(fats.map(f=>f.loja_nome))];
   let totFatGeral=0,totAlGeral=0,linhas=0;
+  // Metragem cadastrada em Contratos, por loja — mesma fonte usada na aba Contratos
+  const metragemPorLoja={};
+  S.lojas.forEach(l=>{
+    const ct=S.contratos?.find(c=>c.loja_id===l.id);
+    metragemPorLoja[l.nome]=ct?.metragem?parseFloat(ct.metragem):null;
+  });
 
   const corPct=pct=>pct>15?'#d93b3b':(pct>10?'#c97d0a':'#0d9e6e');
   const insightPct=pct=>pct>15?'Alerta':(pct>10?'Atenção':'Saudável');
@@ -5037,6 +5043,7 @@ function _renderFatAnaliseImpl(){
       const badgePct=varPctPP===null?'—':`<span style="display:inline-block;background:${varPctPP>0?'#fbe4e4':'#e3f7ee'};color:${varPctPP>0?'#a32d2d':'#0d6e4e'};font-weight:700;font-size:11px;padding:2px 9px;border-radius:10px;white-space:nowrap">${varPctPP>0?'+':''}${varPctPP.toFixed(1)}p.p. ${varPctPP>0?'▲':(varPctPP<0?'▼':'')}</span>`;
       return`<tr id="fat-row-${f.id}">
         <td style="padding:9px 12px;font-size:13.5px;position:sticky;left:0;background:#fff;border-right:2px solid #2d5be3">${i===0?`<strong style="color:#1a3db8;font-size:14px">${loja}</strong>`:''}</td>
+        <td style="padding:9px 12px;font-size:13.5px;text-align:center;color:var(--ink2)">${i===0?(metragemPorLoja[loja]?metragemPorLoja[loja].toLocaleString('pt-BR')+' m²':'—'):''}</td>
         <td style="padding:9px 12px;font-size:13.5px;text-align:center;color:#2d5be3;font-weight:700">${i===0?f.ano:''}</td>
         <td style="padding:9px 12px;font-size:13.5px">${f.mes.charAt(0)+f.mes.slice(1).toLowerCase()}</td>
         <td class="tn" style="padding:9px 12px;font-size:13.5px">${fBR(f.valor)}</td>
@@ -5049,7 +5056,7 @@ function _renderFatAnaliseImpl(){
         </td>
       </tr>
       <tr id="fat-edit-${f.id}" style="display:none;background:var(--blue-bg)">
-        <td colspan="7" style="padding:.6rem .875rem;position:sticky;left:0">
+        <td colspan="9" style="padding:.6rem .875rem;position:sticky;left:0">
           <div style="display:flex;gap:.5rem;align-items:end;flex-wrap:wrap">
             <div><label class="fl">Loja</label><select class="fc" id="fat-in-loja-${f.id}" style="min-width:150px">${[...S.lojas].sort((a,b)=>a.nome.localeCompare(b.nome)).map(l=>`<option value="${l.nome.replace(/"/g,'&quot;')}" ${l.nome===loja?'selected':''}>${l.nome}</option>`).join('')}</select></div>
             <div><label class="fl">Ano</label><select class="fc" id="fat-in-ano-${f.id}" style="width:90px">
@@ -5068,7 +5075,7 @@ function _renderFatAnaliseImpl(){
     const subPct=subFat>0?(subAl/subFat*100):0;
     const subBg='#eef2fd';
     const subtotal=`<tr>
-      <td colspan="2" style="padding:9px 12px;font-size:13.5px;font-weight:700;color:#1a3db8;position:sticky;left:0;background:${subBg}">Subtotal ${fAno}</td>
+      <td colspan="3" style="padding:9px 12px;font-size:13.5px;font-weight:700;color:#1a3db8;position:sticky;left:0;background:${subBg}">Subtotal ${fAno}</td>
       <td style="padding:9px 12px;background:${subBg}"></td>
       <td class="tn" style="padding:9px 12px;font-size:13.5px;font-weight:700;color:#1a3db8;background:${subBg}">${fBR(subFat)}</td>
       <td class="tn" style="padding:9px 12px;font-size:13.5px;font-weight:700;color:#1a3db8;background:${subBg}">${subAl>0?fBR(subAl):'—'}</td>
@@ -5078,14 +5085,14 @@ function _renderFatAnaliseImpl(){
     </tr>`;
     const totBg='#1a3db8';
     const totalLoja=`<tr>
-      <td colspan="3" style="padding:10px 12px;font-size:13.5px;font-weight:700;color:#fff;position:sticky;left:0;background:${totBg}">TOTAL — ${loja}</td>
+      <td colspan="4" style="padding:10px 12px;font-size:13.5px;font-weight:700;color:#fff;position:sticky;left:0;background:${totBg}">TOTAL — ${loja}</td>
       <td class="tn" style="padding:10px 12px;font-size:13.5px;font-weight:700;color:#fff;background:${totBg}">${fBR(subFat)}</td>
       <td class="tn" style="padding:10px 12px;font-size:13.5px;font-weight:700;color:#fff;background:${totBg}">${subAl>0?fBR(subAl):'—'}</td>
       <td style="padding:10px 12px;text-align:center;font-weight:700;font-size:13.5px;color:#fff;background:${totBg}">${subAl>0?subPct.toFixed(1)+'%':'—'}</td>
       <td style="padding:10px 12px;background:${totBg}"></td>
       <td style="padding:10px 12px;background:${totBg}"></td>
     </tr>`;
-    return trs+subtotal+totalLoja+`<tr><td colspan="8" style="height:8px;background:transparent;border:none"></td></tr>`;
+    return trs+subtotal+totalLoja+`<tr><td colspan="9" style="height:8px;background:transparent;border:none"></td></tr>`;
   }).join('');
 
   const pctGeral=totFatGeral>0?(totAlGeral/totFatGeral*100):0;
@@ -5093,7 +5100,7 @@ function _renderFatAnaliseImpl(){
   document.getElementById('btn-fta-pdf').style.display='inline-flex';
   const geralBg='#0d9e6e';
   const totalGeralRow=`<tr>
-    <td colspan="3" style="padding:11px 12px;font-weight:700;font-size:14.5px;color:#fff;position:sticky;left:0;background:${geralBg}">TOTAL GERAL</td>
+    <td colspan="4" style="padding:11px 12px;font-weight:700;font-size:14.5px;color:#fff;position:sticky;left:0;background:${geralBg}">TOTAL GERAL</td>
     <td class="tn" style="padding:11px 12px;font-weight:700;font-size:14.5px;color:#fff;background:${geralBg}">${fBR(totFatGeral)}</td>
     <td class="tn" style="padding:11px 12px;font-weight:700;font-size:14.5px;color:#fff;background:${geralBg}">${totAlGeral>0?fBR(totAlGeral):'—'}</td>
     <td style="padding:11px 12px;text-align:center;font-weight:700;font-size:14.5px;color:#fff;background:${geralBg}">${totAlGeral>0?pctGeral.toFixed(1)+'%':'—'}</td>
@@ -5113,6 +5120,7 @@ function _renderFatAnaliseImpl(){
   <div style="overflow:auto;max-height:60vh;border:1px solid var(--border);border-radius:8px"><table style="border-collapse:collapse;width:100%">
     <thead><tr>
       <th style="background:#1a3db8;color:#fff;position:sticky;top:0;left:0;z-index:12;min-width:170px;padding:10px 12px;font-size:12px;letter-spacing:.02em">LOJA</th>
+      <th style="background:#1a3db8;color:#fff;position:sticky;top:0;z-index:11;text-align:center;padding:10px 12px;font-size:12px;letter-spacing:.02em">METRAGEM (M²)</th>
       <th style="background:#1a3db8;color:#fff;position:sticky;top:0;z-index:11;text-align:center;padding:10px 12px;font-size:12px;letter-spacing:.02em">ANO</th>
       <th style="background:#2d5be3;color:#fff;position:sticky;top:0;z-index:11;padding:10px 12px;font-size:12px;letter-spacing:.02em">MÊS</th>
       <th style="background:#2d5be3;color:#fff;position:sticky;top:0;z-index:11;text-align:right;padding:10px 12px;font-size:12px;letter-spacing:.02em">FATURAMENTO</th>
@@ -5138,6 +5146,11 @@ function exportFatAnalisePDF(){
   filtros.push('Ano: '+fAno);
 
   let rows='';
+  const metragemPorLoja={};
+  S.lojas.forEach(l=>{
+    const ct=S.contratos?.find(c=>c.loja_id===l.id);
+    metragemPorLoja[l.nome]=ct?.metragem?parseFloat(ct.metragem):null;
+  });
   lojasU.forEach(loja=>{
     const linhasLoja=fats.filter(f=>f.loja_nome===loja);
     let subFat=0,subAl=0;
@@ -5147,6 +5160,7 @@ function exportFatAnalisePDF(){
       subFat+=f.valor;subAl+=aluguel;
       rows+=`<tr style="background-color:${i%2===1?'#f8f9ff':'#fff'}">
         <td style="font-weight:600">${i===0?loja:''}</td>
+        <td style="text-align:center">${i===0?(metragemPorLoja[loja]?metragemPorLoja[loja].toLocaleString('pt-BR')+' m²':'—'):''}</td>
         <td style="text-align:center">${i===0?f.ano:''}</td>
         <td>${f.mes.charAt(0)+f.mes.slice(1).toLowerCase()}</td>
         <td style="text-align:right">${fBR(f.valor)}</td>
@@ -5156,14 +5170,14 @@ function exportFatAnalisePDF(){
     });
     const subPct=subFat>0?(subAl/subFat*100):0;
     rows+=`<tr style="background-color:#1a3db8">
-      <td colspan="3" style="color:#fff;font-weight:700">TOTAL — ${loja}</td>
+      <td colspan="4" style="color:#fff;font-weight:700">TOTAL — ${loja}</td>
       <td style="text-align:right;color:#fff;font-weight:700">${fBR(subFat)}</td>
       <td style="text-align:right;color:#fff;font-weight:700">${subAl>0?fBR(subAl):'—'}</td>
       <td style="text-align:center;color:#fff;font-weight:700">${subAl>0?subPct.toFixed(1)+'% · '+statusPct(subPct):'—'}</td>
     </tr>`;
   });
   rows+=`<tr style="background-color:#0d9e6e">
-    <td colspan="3" style="color:#fff;font-weight:700;font-size:11px">TOTAL GERAL</td>
+    <td colspan="4" style="color:#fff;font-weight:700;font-size:11px">TOTAL GERAL</td>
     <td style="text-align:right;color:#fff;font-weight:700;font-size:11px">${fBR(totFatGeral)}</td>
     <td style="text-align:right;color:#fff;font-weight:700;font-size:11px">${totAlGeral>0?fBR(totAlGeral):'—'}</td>
     <td style="text-align:center;color:#fff;font-weight:700;font-size:11px">${totAlGeral>0?pctGeral.toFixed(1)+'% · '+statusPct(pctGeral):'—'}</td>
@@ -5204,6 +5218,7 @@ function exportFatAnalisePDF(){
   <table>
     <thead><tr>
       <th style="background:#1a3db8;color:#fff">LOJA</th>
+      <th style="background:#1a3db8;color:#fff;text-align:center">METRAGEM (M²)</th>
       <th style="background:#1a3db8;color:#fff;text-align:center">ANO</th>
       <th style="background:#2d5be3;color:#fff">MÊS</th>
       <th style="background:#2d5be3;color:#fff;text-align:right">FATURAMENTO</th>
@@ -5227,7 +5242,11 @@ function calcRankingFat(grupo,ano,mesesSel){
     const totFat=fatsLoja.reduce((s,f)=>s+f.valor,0);
     const totAl=fatsLoja.reduce((s,f)=>s+S.lancamentos.filter(l=>l.loja_nome===loja&&l.ano===f.ano&&l.mes===f.mes).reduce((s2,l)=>s2+parseFloat(l.valor),0),0);
     const pct=totFat>0?(totAl/totFat*100):0;
-    return{loja,totFat,totAl,pct};
+    // Metragem cadastrada em Contratos, mesma fonte usada na aba Contratos
+    const lojaObj=S.lojas.find(l=>l.nome===loja);
+    const ct=lojaObj?S.contratos?.find(c=>c.loja_id===lojaObj.id):null;
+    const metragem=ct?.metragem?parseFloat(ct.metragem):null;
+    return{loja,totFat,totAl,pct,metragem};
   }).filter(r=>r.totAl>0).sort((a,b)=>b.pct-a.pct);
   return ranking;
 }
@@ -5302,6 +5321,7 @@ function _renderFatRelatorioImpl(){
       <div style="overflow:auto;max-height:50vh"><table style="border-collapse:collapse;width:100%">
         <thead><tr>
           <th style="background:#1a3db8;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:left">LOJA</th>
+          <th style="background:#1a3db8;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:center">METRAGEM (M²)</th>
           <th style="background:#2d5be3;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:right">FATURAMENTO</th>
           <th style="background:#2d5be3;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:right">ALUGUEL</th>
           <th style="background:#0d9e6e;color:#fff;position:sticky;top:0;padding:8px 10px;font-size:11px;text-align:center">% ALUGUEL/FAT ACUMULADO ANUAL</th>
@@ -5309,6 +5329,7 @@ function _renderFatRelatorioImpl(){
         </tr></thead>
         <tbody>${ranking.map((r,i)=>`<tr style="${i%2===1?'background:#f8f9ff':''}">
           <td style="padding:7px 10px;font-size:12.5px;font-weight:600">${r.loja}</td>
+          <td style="padding:7px 10px;font-size:12.5px;text-align:center;color:var(--ink2)">${r.metragem?r.metragem.toLocaleString('pt-BR')+' m²':'—'}</td>
           <td class="tn" style="padding:7px 10px;font-size:12.5px">${fBR(r.totFat)}</td>
           <td class="tn" style="padding:7px 10px;font-size:12.5px">${fBR(r.totAl)}</td>
           <td style="padding:7px 10px;font-size:12.5px;text-align:center;font-weight:700;color:${corPct(r.pct)}">${r.pct.toFixed(1)}%</td>
@@ -5316,6 +5337,7 @@ function _renderFatRelatorioImpl(){
         </tr>`).join('')}
         <tr>
           <td style="padding:9px 10px;font-size:13px;font-weight:700;color:#fff;background:#1a3db8">TOTAL GERAL</td>
+          <td style="padding:9px 10px;background:#1a3db8"></td>
           <td class="tn" style="padding:9px 10px;font-size:13px;font-weight:700;color:#fff;background:#1a3db8">${fBR(totFatGeral)}</td>
           <td class="tn" style="padding:9px 10px;font-size:13px;font-weight:700;color:#fff;background:#1a3db8">${fBR(totAlGeral)}</td>
           <td style="padding:9px 10px;font-size:13px;text-align:center;font-weight:700;color:#fff;background:#1a3db8">${pctMedio.toFixed(1)}%</td>
@@ -5397,6 +5419,7 @@ function exportFatRelatorioPDF(){
   <table>
     <thead><tr>
       <th style="background:#1a3db8;color:#fff">LOJA</th>
+      <th style="background:#1a3db8;color:#fff;text-align:center">METRAGEM (M²)</th>
       <th style="background:#2d5be3;color:#fff;text-align:right">FATURAMENTO</th>
       <th style="background:#2d5be3;color:#fff;text-align:right">ALUGUEL</th>
       <th style="background:#0d9e6e;color:#fff;text-align:center">% ALUGUEL/FAT ACUMULADO ANUAL</th>
@@ -5404,6 +5427,7 @@ function exportFatRelatorioPDF(){
     </tr></thead>
     <tbody>${ranking.map((r,i)=>`<tr style="background-color:${i%2===1?'#f8f9ff':'#fff'}">
       <td style="font-weight:600">${r.loja}</td>
+      <td style="text-align:center">${r.metragem?r.metragem.toLocaleString('pt-BR')+' m²':'—'}</td>
       <td style="text-align:right">${fBR(r.totFat)}</td>
       <td style="text-align:right">${fBR(r.totAl)}</td>
       <td style="text-align:center;font-weight:700;color:${corPct(r.pct)}">${r.pct.toFixed(1)}%</td>
@@ -5411,6 +5435,7 @@ function exportFatRelatorioPDF(){
     </tr>`).join('')}
     <tr>
       <td style="font-weight:700;color:#fff;background-color:#1a3db8">TOTAL GERAL</td>
+      <td style="background-color:#1a3db8"></td>
       <td style="text-align:right;font-weight:700;color:#fff;background-color:#1a3db8">${fBR(totFatGeral)}</td>
       <td style="text-align:right;font-weight:700;color:#fff;background-color:#1a3db8">${fBR(totAlGeral)}</td>
       <td style="text-align:center;font-weight:700;color:#fff;background-color:#1a3db8">${pctMedio.toFixed(1)}%</td>
