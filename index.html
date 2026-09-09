@@ -580,12 +580,12 @@ function isAdminEmail(){
 }
 
 function detectarTipoLogin(){
-  const admin=isAdminEmail();
-  const email=document.getElementById('login-email').value.trim();
-  // Mostrar botão Microsoft se for admin e tiver digitado o e-mail completo
+  const email=document.getElementById('login-email').value.trim().toLowerCase();
+  // Mostrar botão Microsoft para qualquer e-mail corporativo topinternacional ou tfs
+  const isCorporate=email.endsWith('@topinternacional.com.br')||email.endsWith('@tfs.com.br')||ADMIN_EMAILS.includes(email);
   const blocoMs=document.getElementById('bloco-ms');
   if(blocoMs){
-    blocoMs.style.display=(admin&&email.length>8)?'block':'none';
+    blocoMs.style.display=(isCorporate&&email.length>8)?'block':'none';
   }
 }
 
@@ -614,23 +614,28 @@ async function loginMicrosoft(){
       return;
     }
     const u = res[0];
-    if(u.perfil !== 'admin'){
-      erro.textContent='Apenas administradores podem usar login Microsoft.';
+    if(!u.ativo){
+      erro.textContent='Conta desativada. Contate o administrador.';
       return;
     }
-    // Login bem-sucedido via Microsoft
+    // Login bem-sucedido via Microsoft — todos os perfis
     currentUser = u;
     saveSession(u);
     resetInactivityTimer();
     registrarLog('LOGIN_MICROSOFT','usuarios',{email:u.email,perfil:u.perfil});
     db(`usuarios?id=eq.${u.id}`,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({ultimo_acesso:new Date().toISOString()})});
-    document.getElementById('uav').textContent=u.nome.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
-    document.getElementById('uname').innerHTML=u.nome+'<br><span style="font-size:9px;background:#2d5be3;color:#fff;padding:1px 5px;border-radius:8px;font-weight:600">ADMIN</span>';
+    const initials=u.nome.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
+    document.getElementById('uav').textContent=initials;
+    if(u.perfil==='admin'){
+      document.getElementById('uname').innerHTML=u.nome+'<br><span style="font-size:9px;background:#2d5be3;color:#fff;padding:1px 5px;border-radius:8px;font-weight:600">ADMIN</span>';
+    } else {
+      document.getElementById('uname').textContent=u.nome;
+    }
     document.getElementById('login-screen').style.display='none';
     document.getElementById('app').style.display='block';
     await loadData();
     startAutoRefresh();
-    toggleAdminFeatures(true);
+    toggleAdminFeatures(u.perfil==='admin');
     toast('✅ Bem-vindo, '+u.nome+'!');
   }catch(ex){
     if(ex.errorCode==='user_cancelled'){erro.textContent='Login cancelado.';}
