@@ -1948,18 +1948,25 @@ async function salvar(){
     // Gravação atômica no banco: trava a linha correspondente durante a transação,
     // então decide criar ou atualizar. Segura mesmo com múltiplos usuários
     // salvando exatamente a mesma loja/categoria/mês ao mesmo tempo.
-    const resp=await db('rpc/upsert_lancamento_seguro',{method:'POST',body:JSON.stringify({
-      p_empresa_id:e.id,p_loja_id:l.id,p_categoria_id:c.id,
-      p_ano:ano,p_mes:mes,p_mes_num:MESES.indexOf(mes)+1,p_valor:val,p_obs:obs,p_forcar_novo:forcarNovo
-    })});
-    const resultado=Array.isArray(resp)?resp[0]:resp;
-    if(resultado?.acao==='atualizado'){
-      registrarLog('EDITAR_LANCAMENTO','lancamentos',{loja:ln,categoria:cn,ano,mes,valor_novo:val,valor_antigo:resultado.valor_anterior});
-      toast('✅ Valor corrigido (substituiu o anterior)!');
-    }else if(resultado?.acao==='adicionado'){
-      registrarLog('CRIAR_LANCAMENTO','lancamentos',{loja:ln,categoria:cn,ano,mes,valor:val,adicional:true});
-      toast('✅ Lançamento adicional salvo (o anterior foi mantido)!');
+    if(!forcarNovo&&existenteLocal){
+      // Atualizar lançamento existente
+      await db(`lancamentos?id=eq.${existenteLocal.id}`,{
+        method:'PATCH',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({valor:val,obs:obs||null})
+      });
+      registrarLog('EDITAR_LANCAMENTO','lancamentos',{loja:ln,categoria:cn,ano,mes,valor_novo:val});
+      toast('✅ Valor atualizado!');
     }else{
+      // Inserir novo lançamento
+      await db('lancamentos',{
+        method:'POST',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({
+          empresa_id:e.id,loja_id:l.id,categoria_id:c.id,
+          ano,mes,mes_num:MESES.indexOf(mes)+1,valor:val,obs:obs||null
+        })
+      });
       registrarLog('CRIAR_LANCAMENTO','lancamentos',{loja:ln,categoria:cn,ano,mes,valor:val});
       toast('✅ Lançamento salvo!');
     }
@@ -2098,16 +2105,25 @@ async function salvarGrade(){
       const mudou=v!==row[c+'_orig'];
       const novaEVazia=!row[c+'_id']&&v<=0;
       if(!mudou||novaEVazia||!co||!eo)return;
-      celulas.push({empresa_id:eo.id,loja_id:row.lid,categoria_id:co.id,valor:v});
+      celulas.push({empresa_id:eo.id,loja_id:row.lid,categoria_id:co.id,valor:v,id:row[c+'_id']||null});
     });});
     // Cada célula é salva pela função atômica do banco — segura contra
     // duplicidade mesmo se outro usuário estiver lançando ao mesmo tempo.
     let criados=0,atualizados=0;
-    const resultados=await Promise.all(celulas.map(cel=>db('rpc/upsert_lancamento_seguro',{
-      method:'POST',
-      body:JSON.stringify({p_empresa_id:cel.empresa_id,p_loja_id:cel.loja_id,p_categoria_id:cel.categoria_id,p_ano:ano,p_mes:mes,p_mes_num:MESES.indexOf(mes)+1,p_valor:cel.valor,p_obs:''})
-    })));
-    resultados.forEach(r=>{const res=Array.isArray(r)?r[0]:r; if(res?.acao==='atualizado')atualizados++; else criados++;});
+    const resultados=await Promise.all(celulas.map(async cel=>{
+      if(cel.id){
+        // Atualizar existente
+        await db(`lancamentos?id=eq.${cel.id}`,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({valor:cel.valor})});
+        atualizados++;
+      }else{
+        // Inserir novo
+        await db('lancamentos',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({
+          empresa_id:cel.empresa_id,loja_id:cel.loja_id,categoria_id:cel.categoria_id,
+          ano,mes,mes_num:MESES.indexOf(mes)+1,valor:cel.valor,obs:''
+        })});
+        criados++;
+      }
+    }));
     if(celulas.length)registrarLog('SALVAR_GRADE','lancamentos',{ano,mes,inseridos:criados,atualizados});
     let msg=`✅ ${criados} lançamento${criados!==1?'s':''} novo${criados!==1?'s':''}, ${atualizados} atualizado${atualizados!==1?'s':''}`;
     if(puladosPorDuplicidade>0)msg+=` — ⚠️ ${puladosPorDuplicidade} célula(s) com duplicidade não foram alteradas (resolva em Integridade de Dados)`;
