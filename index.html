@@ -934,55 +934,21 @@ function showTab(id,btn){
 }
 
 async function salvar(){
-  const en=document.getElementById('f-emp').value;
-  const ln=document.getElementById('f-loja').value;
-  const ano=parseInt(document.getElementById('f-ano').value);
-  const mes=document.getElementById('f-mes').value;
-  const cn=document.getElementById('f-cat').value;
-  // Suporta campo numérico e campo com máscara (texto)
-  const valEl=document.getElementById('f-val');
-  const valRaw=valEl.value.replace(/\./g,'').replace(',','.');
-  const val=parseFloat(valRaw)||0;
+  const en=document.getElementById('f-emp').value,ln=document.getElementById('f-loja').value;
+  const ano=parseInt(document.getElementById('f-ano').value),mes=document.getElementById('f-mes').value;
+  const cn=document.getElementById('f-cat').value,val=parseFloat(document.getElementById('f-val').value)||0;
   const obs=document.getElementById('f-obs').value;
   if(!en||!ln||!cn){toast('⚠️ Preencha empresa, loja e categoria');return;}
-  if(val<=0){toast('⚠️ Informe um valor válido');return;}
-  const btn=document.getElementById('btn-salvar');
-  if(btn){btn.disabled=true;btn.innerHTML='<div class="spinner"></div>';}
+  if(val<=0){toast('⚠️ Informe um valor');return;}
+  const btn=document.getElementById('btn-salvar');btn.disabled=true;btn.innerHTML='<div class="spinner"></div>';
   try{
-    const e=S.empresas.find(x=>x.nome===en);
-    const l=S.lojas.find(x=>x.nome===ln);
-    const c=S.categorias.find(x=>x.nome===cn);
-    if(!e||!l||!c){toast('❌ Empresa, loja ou categoria não encontrada');return;}
-    const payload={
-      empresa_id:e.id,
-      loja_id:l.id,
-      categoria_id:c.id,
-      ano,
-      mes,
-      mes_num:MESES.indexOf(mes)+1,
-      valor:val,
-      obs:obs||null
-    };
-    await db('lancamentos',{
-      method:'POST',
-      headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify(payload)
-    });
-    toast('✅ Lançamento salvo!');
-    // Limpar apenas valor, obs e categoria — manter empresa/loja/período
-    valEl.value='';
-    document.getElementById('f-obs').value='';
-    document.getElementById('f-cat').value='';
-    await loadData();
-    renderFL();
-    renderLtRecentes();
-    renderLtKpis();
-    setTimeout(()=>document.getElementById('f-cat')?.focus(),100);
-  }catch(ex){
-    toast('❌ Erro ao salvar: '+ex.message);
-  }finally{
-    if(btn){btn.disabled=false;btn.innerHTML='+ Salvar';}
-  }
+    const e=S.empresas.find(x=>x.nome===en),l=S.lojas.find(x=>x.nome===ln),c=S.categorias.find(x=>x.nome===cn);
+    if(!e||!l||!c){toast('❌ Cadastro não encontrado');return;}
+    await db('lancamentos',{method:'POST',body:JSON.stringify({empresa_id:e.id,loja_id:l.id,categoria_id:c.id,ano,mes,mes_num:MESES.indexOf(mes)+1,valor:val,obs})});
+    toast('✅ Salvo!');document.getElementById('f-val').value='';document.getElementById('f-obs').value='';
+    await loadData();renderFL();
+  }catch(ex){toast('❌ '+ex.message);}
+  finally{btn.disabled=false;btn.innerHTML='+ Salvar';}
 }
 function renderFL(){
   const e=document.getElementById('f-emp').value,l=document.getElementById('f-loja').value;
