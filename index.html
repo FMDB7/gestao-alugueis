@@ -549,9 +549,19 @@ const MSAL_CONFIG = {
   auth: {
     clientId: 'b270c0cd-fc9a-4551-84f5-2fe3c6be60fa',
     authority: 'https://login.microsoftonline.com/8003b84e-097a-420a-afa4-ca9eab1bc74d',
-    redirectUri: 'https://gestao-alugueis-pi.vercel.app'
+    redirectUri: 'https://gestao-alugueis-pi.vercel.app',
+    navigateToLoginRequestUrl: true
   },
-  cache: {cacheLocation:'sessionStorage',storeAuthStateInCookie:false}
+  cache: {
+    cacheLocation:'sessionStorage',
+    storeAuthStateInCookie:true
+  },
+  system:{
+    allowNativeBroker:false,
+    windowHashTimeout:60000,
+    iframeHashTimeout:6000,
+    loadFrameTimeout:0
+  }
 };
 // Email corporativo do admin — detecta automaticamente
 const ADMIN_EMAIL_DOMAIN = 'topinternacional.com.br';
@@ -594,32 +604,16 @@ function voltarLoginNormal(){
 }
 
 
-async function loginMicrosoft(){
-  const btn = document.getElementById('btn-ms-login');
-  const erro = document.getElementById('login-erro');
-  btn.disabled=true;
-  btn.innerHTML='<div class="spinner" style="border-color:rgba(0,0,0,.2);border-top-color:#2d5be3;display:inline-block;width:14px;height:14px;border-width:2px;border-radius:50%;animation:spin .6s linear infinite"></div> Aguarde...';
-  erro.textContent='';
+async function processarLoginMsResult(msEmail){
+  const erro=document.getElementById('login-erro');
   try{
-    await initMSAL();
-    const resp = await msalInstance.loginPopup({
-      scopes: ['User.Read'],
-      prompt: 'select_account'
-    });
-    const msEmail = resp.account.username.toLowerCase();
-    // Verificar se é admin no banco
-    const res = await db(`usuarios?email=eq.${encodeURIComponent(msEmail)}&ativo=eq.true&select=*`);
+    const res=await db(`usuarios?email=eq.${encodeURIComponent(msEmail)}&ativo=eq.true&select=*`);
     if(!res||!res.length){
-      erro.textContent='Conta Microsoft não autorizada no sistema.';
+      if(erro) erro.textContent='Conta Microsoft não autorizada no sistema.';
       return;
     }
-    const u = res[0];
-    if(!u.ativo){
-      erro.textContent='Conta desativada. Contate o administrador.';
-      return;
-    }
-    // Login bem-sucedido via Microsoft — todos os perfis
-    currentUser = u;
+    const u=res[0];
+    currentUser=u;
     saveSession(u);
     resetInactivityTimer();
     registrarLog('LOGIN_MICROSOFT','usuarios',{email:u.email,perfil:u.perfil});
@@ -628,7 +622,7 @@ async function loginMicrosoft(){
     document.getElementById('uav').textContent=initials;
     if(u.perfil==='admin'){
       document.getElementById('uname').innerHTML=u.nome+'<br><span style="font-size:9px;background:#2d5be3;color:#fff;padding:1px 5px;border-radius:8px;font-weight:600">ADMIN</span>';
-    } else {
+    }else{
       document.getElementById('uname').textContent=u.nome;
     }
     document.getElementById('login-screen').style.display='none';
@@ -638,8 +632,59 @@ async function loginMicrosoft(){
     toggleAdminFeatures(u.perfil==='admin');
     toast('✅ Bem-vindo, '+u.nome+'!');
   }catch(ex){
-    if(ex.errorCode==='user_cancelled'){erro.textContent='Login cancelado.';}
-    else{erro.textContent='Erro no login Microsoft. Tente novamente.';}
+    if(erro) erro.textContent='Erro ao verificar conta: '+ex.message;
+  }
+}
+
+async function loginMicrosoft(){
+  const btn = document.getElementById('btn-ms-login');
+  const erro = document.getElementById('login-erro');
+  btn.disabled=true;
+  btn.innerHTML='<div class="spinner" style="border-color:rgba(0,0,0,.2);border-top-color:#2d5be3;display:inline-block;width:14px;height:14px;border-width:2px;border-radius:50%;animation:spin .6s linear infinite"></div> Aguarde...';
+  erro.textContent='';
+  try{
+    await initMSAL();
+    // Handle any pending redirect first
+    const redirectResult = await msalInstance.handleRedirectPromise();
+    if(redirectResult){
+      await processarLoginMsResult(redirectResult.account.username.toLowerCase());
+      return;
+    }
+    let resp;
+    try{
+      // Try popup first
+      resp = await msalInstance.loginPopup({
+        scopes: ['User.Read'],
+        prompt: 'select_account'
+      });
+    }catch(popupErr){
+      console.warn('Popup falhou, tentando redirect:', popupErr.errorCode);
+      // If popup blocked or COOP issue, use redirect
+      if(popupErr.errorCode==='popup_window_error'||popupErr.errorCode==='empty_window_error'||String(popupErr).includes('Cross-Origin')){
+        sessionStorage.setItem('msal_redirect_pending','1');
+        await msalInstance.loginRedirect({scopes:['User.Read'],prompt:'select_account'});
+        return;
+      }
+      throw popupErr;
+    }
+    const msEmail = resp.account.username.toLowerCase();
+    await processarLoginMsResult(msEmail);
+  }catch(ex){
+    console.error('MSAL Error:', ex);
+    if(ex.errorCode==='user_cancelled'||ex.errorCode==='access_denied'){
+      erro.textContent='Login cancelado.';
+    } else if(ex.errorCode==='popup_window_error'){
+      erro.textContent='Popup bloqueado. Permita popups neste site e tente novamente.';
+    } else if(ex.errorCode==='interaction_in_progress'){
+      // Reset MSAL state and retry
+      msalInstance=null;
+      erro.textContent='Tente novamente — clique em "Entrar com conta Microsoft".';
+    } else if(ex.message&&ex.message.includes('401')){
+      erro.textContent='Erro de autorização. Verifique a configuração do Azure.';
+    } else {
+      erro.textContent='Erro: '+(ex.errorCode||ex.message||'Tente novamente.');
+      console.error('Detalhes:', JSON.stringify(ex));
+    }
   }finally{
     btn.disabled=false;
     btn.innerHTML='<svg width="20" height="20" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg> Entrar com conta Microsoft';
@@ -841,6 +886,15 @@ async function logout(forced=false){
 
 // Verificar sessão ao carregar a página
 (async()=>{
+  // Handle Microsoft redirect callback first
+  try{
+    await initMSAL();
+    const redirectResult=await msalInstance.handleRedirectPromise();
+    if(redirectResult&&redirectResult.account){
+      await processarLoginMsResult(redirectResult.account.username.toLowerCase());
+      return;
+    }
+  }catch(e){console.warn('Redirect handle:',e);}
   const restored=await restoreSession();
   if(restored&&currentUser){
     document.getElementById('login-screen').style.display='none';
