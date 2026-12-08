@@ -337,6 +337,7 @@ tbody tr:hover td{background:var(--bg)}
                 </select>
                 <select class="fc" id="lt-filter-emp" onchange="updateLtLojas();renderLtRecentes()" style="font-size:12px;padding:4px 8px;width:145px"><option value="">Todas empresas</option></select>
                 <select class="fc" id="lt-filter-loja" onchange="renderLtRecentes()" style="font-size:12px;padding:4px 8px;width:145px"><option value="">Todas as lojas</option></select>
+                <select class="fc" id="lt-filter-cat" onchange="renderLtRecentes()" style="font-size:12px;padding:4px 8px;width:150px"><option value="">Todas categorias</option></select>
                 <select class="fc" id="lt-filter-mes" onchange="renderLtRecentes()" style="font-size:12px;padding:4px 8px;width:120px">
                   <option value="">Todos meses</option>
                   <option value="JANEIRO">Janeiro</option><option value="FEVEREIRO">Fevereiro</option>
@@ -1809,6 +1810,7 @@ function populateSels(){
   fs('f-emp',en,'Selecione...');fs('f-cat',cn,'Selecione...');
   fs('g-emp',en,'Todas');
   fs('h-emp',en,'Todas');fs('h-loja',ln,'Todas');fs('h-cat',cn,'Todas');
+  fs('lt-filter-cat',cn,'Todas categorias');
   fs('d-emp',en,'Todas as empresas');
   updateDashLojas();
   fs('r-emp',en,'Todas');fs('r-cat',cn,'Todas');buildLojaDD();
@@ -1889,6 +1891,7 @@ function goPage(id,btn){
     // Populate lt-filter-emp
     fs('lt-filter-emp',S.empresas.map(e=>e.nome).sort(),'Todas empresas');
     fs('lt-filter-loja',S.lojas.map(l=>l.nome).sort(),'Todas as lojas');
+    fs('lt-filter-cat',S.categorias.map(c=>c.nome).sort(),'Todas categorias');
   }
 }
 function showTab(id,btn){
@@ -3113,8 +3116,9 @@ function renderLtRecentes(){
   const mes=document.getElementById('lt-filter-mes')?.value||'';
   const ano=document.getElementById('lt-filter-ano')?.value||'';
   const grupo=document.getElementById('lt-filter-grupo')?.value||'';
+  const cat=document.getElementById('lt-filter-cat')?.value||'';
   const d=S.lancamentos
-    .filter(l=>(!grupo||getGrupoLoja(l.loja_nome)===grupo)&&(!emp||l.empresa_nome===emp)&&(!loja||l.loja_nome===loja)&&(!mes||l.mes===mes)&&(!ano||String(l.ano)===ano))
+    .filter(l=>(!grupo||getGrupoLoja(l.loja_nome)===grupo)&&(!emp||l.empresa_nome===emp)&&(!loja||l.loja_nome===loja)&&(!cat||l.cat_nome===cat)&&(!mes||l.mes===mes)&&(!ano||String(l.ano)===ano))
     .slice(0,200);
   if(!d.length){
     wrap.innerHTML='<div class="empty"><div class="empty-icon">📋</div><div>Nenhum lançamento encontrado</div></div>';
@@ -3724,7 +3728,7 @@ function limparFiltrosAnual(){
 }
 
 function limparFiltrosLanc(){
-  ['lt-filter-grupo','lt-filter-emp','lt-filter-loja','lt-filter-mes','lt-filter-ano'].forEach(id=>{
+  ['lt-filter-grupo','lt-filter-emp','lt-filter-loja','lt-filter-cat','lt-filter-mes','lt-filter-ano'].forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.value='';
   });
