@@ -2178,6 +2178,16 @@ function abrirModalEdit(id){
   const anos=[2024,2025,2026,2027,2028,2029,2030];
   document.getElementById('edit-modal-body').innerHTML=`
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.75rem">
+      <div style="display:flex;flex-direction:column;gap:3px">
+        <label class="fl">Empresa</label>
+        <select class="fc" id="em-emp" onchange="emAtualizarLojas()">
+          ${[...S.empresas].sort((a,b)=>a.nome.localeCompare(b.nome)).map(e=>`<option value="${e.id}" ${e.id===lanc.empresa_id?'selected':''}>${e.nome}</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:3px">
+        <label class="fl">Loja</label>
+        <select class="fc" id="em-loja"></select>
+      </div>
       <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:3px">
         <label class="fl">Categoria</label>
         <select class="fc" id="em-cat">
@@ -2209,8 +2219,18 @@ function abrirModalEdit(id){
       <button class="btn btn-ghost" onclick="fecharModalEdit()">Cancelar</button>
       <button class="btn btn-success" id="em-save-btn" onclick="salvarModalEdit('${id}')">✔ Salvar alterações</button>
     </div>`;
+  emAtualizarLojas(lanc.loja_id);
   document.getElementById('edit-modal').style.display='flex';
   setTimeout(()=>document.getElementById('em-val').focus(),100);
+}
+
+function emAtualizarLojas(selId){
+  const empId=document.getElementById('em-emp').value;
+  const lojas=S.lojas.filter(l=>l.empresa_id===empId).sort((a,b)=>a.nome.localeCompare(b.nome));
+  const sel=document.getElementById('em-loja');
+  sel.innerHTML=lojas.length
+    ?lojas.map(l=>`<option value="${l.id}" ${l.id===selId?'selected':''}>${l.nome}</option>`).join('')
+    :'<option value="">Nenhuma loja nesta empresa</option>';
 }
 
 function fecharModalEdit(){
@@ -2224,21 +2244,26 @@ async function salvarModalEdit(id){
   const novoAno=parseInt(document.getElementById('em-ano').value);
   const novoMes=document.getElementById('em-mes').value;
   const novoMesNum=MESES.indexOf(novoMes)+1;
+  const novaEmpId=document.getElementById('em-emp').value;
+  const novaLojaId=document.getElementById('em-loja').value;
+  if(!novaEmpId||!novaLojaId){toast('⚠️ Selecione empresa e loja');return;}
   if(novoVal<=0){toast('⚠️ Informe um valor maior que zero');return;}
   const lancAtual=S.lancamentos.find(l=>l.id===id);
   if(lancAtual&&!checarPermissaoEdicaoLoja(lancAtual.loja_nome))return;
+  const novaLoja=S.lojas.find(l=>l.id===novaLojaId);
+  if(novaLoja&&novaLoja.nome!==lancAtual?.loja_nome&&!checarPermissaoEdicaoLoja(novaLoja.nome))return;
   const btn=document.getElementById('em-save-btn');
   btn.disabled=true;btn.innerHTML='<div class="spinner"></div> Salvando...';
   try{
     await db(`lancamentos?id=eq.${id}`,{
       method:'PATCH',
       headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({valor:novoVal,obs:novaObs,categoria_id:catId,ano:novoAno,mes:novoMes,mes_num:novoMesNum})
+      body:JSON.stringify({valor:novoVal,obs:novaObs,categoria_id:catId,ano:novoAno,mes:novoMes,mes_num:novoMesNum,empresa_id:novaEmpId,loja_id:novaLojaId})
     });
     const catNome=S.categorias.find(c=>c.id===catId)?.nome||'';
     const lanc=S.lancamentos.find(l=>l.id===id);
-    registrarLog('EDITAR_LANCAMENTO','lancamentos',{loja:lanc?.loja_nome,categoria:catNome,ano:novoAno,mes:novoMes,valor_novo:novoVal,valor_antigo:lanc?.valor});
-    if(lanc){lanc.valor=novoVal;lanc.obs=novaObs;lanc.categoria_id=catId;lanc.cat_nome=catNome;lanc.ano=novoAno;lanc.mes=novoMes;lanc.mes_num=novoMesNum;}
+    registrarLog('EDITAR_LANCAMENTO','lancamentos',{loja_antiga:lanc?.loja_nome,empresa_antiga:lanc?.empresa_nome,loja:novaLoja?.nome,empresa:S.empresas.find(e=>e.id===novaEmpId)?.nome,categoria:catNome,ano:novoAno,mes:novoMes,valor_novo:novoVal,valor_antigo:lanc?.valor});
+    if(lanc){lanc.empresa_id=novaEmpId;lanc.loja_id=novaLojaId;lanc.empresa_nome=S.empresas.find(e=>e.id===novaEmpId)?.nome||'';lanc.loja_nome=novaLoja?.nome||'';lanc.valor=novoVal;lanc.obs=novaObs;lanc.categoria_id=catId;lanc.cat_nome=catNome;lanc.ano=novoAno;lanc.mes=novoMes;lanc.mes_num=novoMesNum;}
     // Update visible cells
     const hval=document.getElementById('hval-'+id);
     const hobs=document.getElementById('hobs-'+id);
