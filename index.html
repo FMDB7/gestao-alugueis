@@ -700,7 +700,21 @@ tbody tr:hover td{background:var(--bg)}
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem">
                   <div style="font-weight:700;font-size:13px">📊 Aluguel × Faturamento (%)</div>
                   <div class="filters" style="margin:0">
-                    <div class="fg"><label class="fl">Loja</label><select class="fc" id="fta-loja" onchange="renderFatAnalise()"><option value="">Todas</option></select></div>
+                    <div class="fg" style="position:relative">
+                      <label class="fl">Loja</label>
+                      <div id="fta-loja-trigger" onclick="toggleFtaLojaDD()" class="fc" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;min-width:150px">
+                        <span id="fta-loja-label" style="color:#9399b8">Todas as lojas</span><span style="font-size:9px;color:#9399b8">▼</span>
+                      </div>
+                      <div id="fta-loja-dd" style="display:none;position:absolute;top:100%;left:0;z-index:50;background:#fff;border:1px solid var(--border2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);width:240px;max-height:300px;overflow-y:auto;margin-top:2px">
+                        <div style="padding:.35rem .5rem;border-bottom:1px solid var(--border);position:sticky;top:0;background:#fff">
+                          <input type="text" class="fc" id="fta-loja-search" placeholder="Buscar loja..." oninput="renderFtaLojaList()" style="font-size:12px;padding:.3rem .5rem;width:100%"/>
+                        </div>
+                        <div style="padding:.35rem .6rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.4rem;cursor:pointer;font-size:11px;font-weight:700;color:#2d5be3" onclick="limparFtaLojas()">
+                          ✕ Limpar seleção (todas as lojas)
+                        </div>
+                        <div id="fta-loja-list"></div>
+                      </div>
+                    </div>
                     <div class="fg"><label class="fl">Grupo</label><select class="fc" id="fta-grupo" onchange="renderFatAnalise()">
                       <option value="">Todos os grupos</option>
                       <option value="ZONA FRANCA">ZONA FRANCA</option>
@@ -4709,11 +4723,45 @@ async function loadFatData(){
   if(fatLoadError)toast('⚠️ '+fatLoadError);
 }
 
+// ── Filtro de Loja (seleção múltipla) — Faturamento × Aluguel ──
+let ftaSelectedLojas=new Set();
+function toggleFtaLojaDD(){
+  const dd=document.getElementById('fta-loja-dd');if(!dd)return;
+  dd.style.display=dd.style.display==='block'?'none':'block';
+  if(dd.style.display==='block'){renderFtaLojaList();document.getElementById('fta-loja-search')?.focus();}
+}
+function renderFtaLojaList(){
+  const list=document.getElementById('fta-loja-list');if(!list)return;
+  const q=(document.getElementById('fta-loja-search')?.value||'').toLowerCase();
+  const nomes=S.lojas.map(l=>l.nome).sort((a,b)=>a.localeCompare(b)).filter(n=>!q||n.toLowerCase().includes(q));
+  list.innerHTML=nomes.length?nomes.map(n=>`<label style="padding:.3rem .6rem;display:flex;align-items:center;gap:.4rem;cursor:pointer;border-bottom:1px solid var(--border);font-size:12px">
+    <input type="checkbox" data-loja="${n.replace(/"/g,'&quot;')}" ${ftaSelectedLojas.has(n)?'checked':''} onchange="toggleFtaLoja(this.dataset.loja)" style="accent-color:#2d5be3"/> ${n}
+  </label>`).join(''):'<div style="padding:1rem;text-align:center;font-size:12px;color:var(--ink3)">Nenhuma loja</div>';
+}
+function toggleFtaLoja(nome){
+  ftaSelectedLojas.has(nome)?ftaSelectedLojas.delete(nome):ftaSelectedLojas.add(nome);
+  updateFtaLojaTrigger();renderFatAnalise();
+}
+function limparFtaLojas(){
+  ftaSelectedLojas=new Set();updateFtaLojaTrigger();renderFtaLojaList();renderFatAnalise();
+}
+function updateFtaLojaTrigger(){
+  const n=ftaSelectedLojas.size;
+  const lbl=document.getElementById('fta-loja-label');if(!lbl)return;
+  lbl.textContent=n===0?'Todas as lojas':n===1?[...ftaSelectedLojas][0]:`${n} lojas selecionadas`;
+  lbl.style.color=n===0?'#9399b8':'#0f1117';
+}
+document.addEventListener('click',e=>{
+  const dd=document.getElementById('fta-loja-dd');
+  const tr=document.getElementById('fta-loja-trigger');
+  if(dd&&tr&&!dd.contains(e.target)&&!tr.contains(e.target))dd.style.display='none';
+});
+
 function initFatPage(){
   const lojasOrd=S.lojas.map(l=>l.nome).sort();
   const dl=document.getElementById('ft-loja-list');
   if(dl)dl.innerHTML=lojasOrd.map(n=>`<option value="${n.replace(/"/g,'&quot;')}">`).join('');
-  fs('fta-loja',lojasOrd,'Todas');
+  ftaSelectedLojas=new Set();updateFtaLojaTrigger();renderFtaLojaList();
   // Padrão de abertura: Grupo ZONA FRANCA + Ano 2026 em todas as abas,
   // com os dados já exibidos automaticamente (sem precisar clicar em Gerar).
   aplicarPadraoFat();
@@ -4889,7 +4937,8 @@ function exportContratosPDF(){
 function limparFiltrosFat(aba){
   const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};
   if(aba==='analise'){
-    set('fta-loja','');set('fta-grupo','');set('fta-ano','2026');
+    ftaSelectedLojas=new Set();updateFtaLojaTrigger();renderFtaLojaList();
+    set('fta-grupo','');set('fta-ano','2026');
     MESES_SELECIONADOS.fta=new Set();updateMesTrigger('fta');
     renderFatAnalise();
   }else if(aba==='relatorio'){
@@ -5047,13 +5096,14 @@ function renderFatAnalise(){
 function _renderFatAnaliseImpl(){
   const wrap=document.getElementById('fat-analise-wrap');
   if(!wrap)return;
-  const fLoja=document.getElementById('fta-loja')?.value||'';
+  const lojasSel=[...ftaSelectedLojas];
+  const fLoja=lojasSel.join(', ');
   const fGrupo=document.getElementById('fta-grupo')?.value||'';
   const mesesSel=getMesesFiltro('fta');
   const fMes=mesesSel.length===1?mesesSel[0]:'';
   const fAno=parseInt(document.getElementById('fta-ano')?.value||'2026');
   let fats=S.faturamentos.filter(f=>f.ano===fAno
-    &&(!fLoja||f.loja_nome===fLoja)
+    &&(!lojasSel.length||ftaSelectedLojas.has(f.loja_nome))
     &&(!fGrupo||getGrupoLoja(f.loja_nome)===fGrupo)
     &&(!mesesSel.length||mesesSel.includes(f.mes)));
   if(!fats.length){wrap.innerHTML='<div class="empty"><div class="empty-icon">📊</div><div>Nenhum faturamento lançado para os filtros</div></div>';document.getElementById('btn-fta-pdf').style.display='none';return;}
@@ -5190,7 +5240,7 @@ function exportFatAnalisePDF(){
   const tituloGrupo=fGrupo==='ZONA FRANCA'?'GRUPO ZONA FRANCA':(fGrupo==='MERCADO LOCAL'?'GRUPO MERCADO LOCAL':'GRUPO ZONA FRANCA E MERCADO LOCAL');
 
   const filtros=[];
-  if(fLoja)filtros.push('Loja: '+fLoja);
+  if(fLoja)filtros.push((fLoja.includes(', ')?'Lojas: ':'Loja: ')+fLoja);
   if(fGrupo)filtros.push('Grupo: '+fGrupo);
   if(mesesSel&&mesesSel.length)filtros.push((mesesSel.length>1?'Meses: ':'Mês: ')+mesesSel.map(m=>m.charAt(0)+m.slice(1).toLowerCase()).join(', '));
   filtros.push('Ano: '+fAno);
