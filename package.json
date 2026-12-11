@@ -1,0 +1,8 @@
+{
+  "name": "gestao-alugueis",
+  "private": true,
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "jose": "^5.9.6"
+  }
+}

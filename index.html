@@ -161,7 +161,6 @@ tbody tr:hover td{background:var(--bg)}
 .fc-large{font-size:15px!important;padding:.6rem .75rem!important}
 .rbar{height:5px;background:#2d5be3;border-radius:3px;display:inline-block;vertical-align:middle;margin-right:5px}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>
 <body>
 
@@ -785,7 +784,7 @@ tbody tr:hover td{background:var(--bg)}
         <div class="content">
           <div class="tabs tabs-rel">
             <button class="tab active" id="contratostab-contratos" onclick="showContratosTab('fat-contratos',this)">Contratos</button>
-            <button class="tab" id="contratostab-emails" onclick="showContratosTab('fat-emails',this)">E-mails de Alerta</button>
+
           </div>
 
           <!-- ══ ABA 1: CONTRATOS ══ -->
@@ -810,26 +809,6 @@ tbody tr:hover td{background:var(--bg)}
             </div>
           </div>
 
-          <!-- ══ ABA 2: E-MAILS DE ALERTA ══ -->
-          <div id="fat-emails" style="display:none">
-            <div class="card" id="card-add-email-alerta" style="margin-bottom:1rem">
-              <div class="card-body">
-                <div style="font-weight:700;font-size:13px;margin-bottom:.75rem">📧 Cadastrar e-mail para receber alertas de vencimento</div>
-                <div class="filters">
-                  <div class="fg"><label class="fl">Nome</label><input type="text" class="fc" id="ea-nome" placeholder="Ex: Financeiro"/></div>
-                  <div class="fg"><label class="fl">E-mail *</label><input type="email" class="fc" id="ea-email" placeholder="email@empresa.com.br"/></div>
-                  <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="addEmailAlerta()">✔ Adicionar</button></div>
-                </div>
-              </div>
-            </div>
-            <div id="aviso-email-alerta-readonly" style="display:none;margin-bottom:1rem;padding:.6rem .9rem;background:var(--blue-bg);border-radius:8px;font-size:12px;color:var(--ink2)">🔒 Somente o perfil <b>Administrador</b> pode adicionar, pausar ou remover e-mails de alerta. Você pode visualizar a lista abaixo.</div>
-            <div class="card">
-              <div class="card-body">
-                <div style="font-weight:700;font-size:13px;margin-bottom:.75rem">E-mails autorizados</div>
-                <div id="emails-alerta-wrap"></div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1130,8 +1109,7 @@ tbody tr:hover td{background:var(--bg)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
-const SB='https://xgzhvsovzxtcdhfkesgd.supabase.co';
-const SK='sb_publishable_ta2o6ZR043COAwmbnGOfnQ_NFm6nyeU';
+const SB='https://ep-summer-morning-b6b89oab.apirest.c-2.sa-east-1.aws.neon.tech/neondb'; // Neon Data API (homologação)
 
 // ── GRUPOS DE LOJAS ──────────────────────────────────
 const GRUPOS_LOJAS = {
@@ -1196,6 +1174,27 @@ function filtrarPorGrupo(lancamentos, grupo){
   return lancamentos.filter(l=>getGrupoLoja(l.loja_nome)===grupo);
 }
 
+// ── JWT (Neon Data API) ──────────────────────────────
+let _renovando=null;
+async function garantirJwt(){
+  const cs=currentSession;
+  if(!cs||!cs.jwt)return;
+  if(cs.jwtExp-Date.now()>5*60*1000)return; // ainda válido por mais de 5 min
+  if(!_renovando){
+    _renovando=(async()=>{
+      try{
+        const r=await fetch('/api/renew',{method:'POST',headers:{'Authorization':'Bearer '+cs.jwt},cache:'no-store'});
+        if(!r.ok)throw new Error('renew');
+        const d=await r.json();
+        cs.jwt=d.jwt;cs.jwtExp=d.exp*1000;
+        sessionStorage.setItem('sess_jwt',d.jwt);sessionStorage.setItem('sess_jwt_exp',String(cs.jwtExp));
+      }catch(e){/* mantém o token atual; se expirou, a próxima chamada recebe 401 e encerra a sessão */}
+      finally{_renovando=null;}
+    })();
+  }
+  await _renovando;
+}
+
 async function db(path,opts={}){
   // Verificar sessão ativa antes de cada chamada
   if(currentSession&&path!=='usuarios'){
@@ -1207,9 +1206,9 @@ async function db(path,opts={}){
     // Renovar inatividade a cada chamada
     resetInactivityTimer();
   }
+  if(currentSession&&currentSession.jwt) await garantirJwt();
   const headers={
-    'apikey':SK,
-    'Authorization':`Bearer ${SK}`,
+    ...(currentSession&&currentSession.jwt?{'Authorization':`Bearer ${currentSession.jwt}`}:{}),
     'Content-Type':'application/json',
     'Accept':'application/json',
     'Prefer':opts.prefer||(opts.method==='POST'?'return=representation':'count=none'),
@@ -1218,6 +1217,7 @@ async function db(path,opts={}){
   // Nunca deixa o navegador usar cache local para chamadas ao banco — garante
   // que toda leitura reflita o estado real e atual dos dados no Supabase.
   const r=await fetch(`${SB}/rest/v1/${path}`,{...opts,headers,cache:'no-store'});
+  if(r.status===401&&currentSession){await logout(true);return null;}
   if(!r.ok){
     const e=await r.json().catch(()=>({}));
     const msg=e.message||e.hint||e.details||`HTTP ${r.status}`;
@@ -1346,7 +1346,7 @@ async function tentarSSOSilencioso(){
     // Se voltou de um loginRedirect (mobile), já processa o login direto
     if(redirectResp && redirectResp.account){
       if(checking) checking.innerHTML = '<div style="width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:#2d5be3;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0"></div> Entrando...';
-      await processarLoginMicrosoft(redirectResp.account.username, redirectResp.account.name);
+      await processarLoginMicrosoft(redirectResp.account.username, redirectResp.account.name, redirectResp.idToken);
       return;
     }
 
@@ -1361,7 +1361,7 @@ async function tentarSSOSilencioso(){
           account: accounts[0]
         });
         // SSO silencioso bem-sucedido — entra direto
-        await processarLoginMicrosoft(resp.account.username, resp.account.name);
+        await processarLoginMicrosoft(resp.account.username, resp.account.name, resp.idToken);
         return;
       }catch(silentErr){
         // Token expirado ou não disponível — precisa login interativo
@@ -1403,7 +1403,7 @@ async function loginMicrosoft(){
       scopes: ['User.Read'],
       prompt: 'select_account'
     });
-    await processarLoginMicrosoft(resp.account.username, resp.account.name);
+    await processarLoginMicrosoft(resp.account.username, resp.account.name, resp.idToken);
   }catch(ex){
     if(ex.errorCode === 'user_cancelled'){
       if(erro) erro.textContent = 'Login cancelado.';
@@ -1417,36 +1417,22 @@ async function loginMicrosoft(){
   }
 }
 
-async function processarLoginMicrosoft(msEmail,msNome){
+async function processarLoginMicrosoft(msEmail,msNome,idToken){
   const erro=document.getElementById('login-erro');
   try{
-    const emailLower=msEmail.toLowerCase();
-    // Buscar usuário no banco
-    let res=await db(`usuarios?email=eq.${encodeURIComponent(emailLower)}&ativo=eq.true&select=id,nome,email,perfil,ativo`);
-    // Se não existe, criar automaticamente como usuário
-    if(!res||!res.length){
-      const nomeFormatado=msNome||msEmail.split('@')[0];
-      const novoUser=await db('usuarios?select=id,nome,email,perfil,ativo',{
-        method:'POST',
-        body:JSON.stringify({
-          nome:nomeFormatado,
-          email:emailLower,
-          senha_hash:'microsoft_sso_no_password',
-          perfil: ADMIN_EMAILS.includes(emailLower)?'admin':'usuario',
-          ativo:true
-        })
-      });
-      res=novoUser;
-    }
-    const u=Array.isArray(res)?res[0]:res;
-    if(!u){throw new Error('Usuário não encontrado');}
+    // O servidor valida o token da Microsoft (tenant/audience), localiza (ou cadastra) o usuário e emite o JWT
+    const rl=await fetch('/api/login-microsoft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken}),cache:'no-store'});
+    if(rl.status===403){document.getElementById('login-erro').textContent='Usuário não autorizado. Contate o administrador.';return;}
+    if(!rl.ok)throw new Error('Falha na validação do login Microsoft');
+    const auth=await rl.json();
+    const u=auth.user;
     if(!u.ativo){
       document.getElementById('login-erro').textContent='Conta desativada. Contate o administrador.';
       return;
     }
     // Login bem-sucedido
     currentUser=u;
-    saveSession(u);
+    saveSession(u,auth);
     resetInactivityTimer();
     registrarLog('LOGIN_SSO','usuarios',{email:u.email,perfil:u.perfil});
     db(`usuarios?id=eq.${u.id}`,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({ultimo_acesso:new Date().toISOString()})});
@@ -1513,10 +1499,12 @@ function generateToken(){
   return Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-function saveSession(user){
+function saveSession(user,auth){
   const token=generateToken();
   const expiresAt=new Date(Date.now()+SESSION_DURATION);
-  currentSession={token,expiresAt,userId:user.id};
+  currentSession={token,expiresAt,userId:user.id,jwt:auth.jwt,jwtExp:auth.exp*1000};
+  sessionStorage.setItem('sess_jwt',auth.jwt);
+  sessionStorage.setItem('sess_jwt_exp',String(auth.exp*1000));
   // Salvar no sessionStorage (não persiste ao fechar aba)
   sessionStorage.setItem('sess_token',token);
   sessionStorage.setItem('sess_expires',expiresAt.toISOString());
@@ -1533,7 +1521,9 @@ async function restoreSession(){
   try{
     const user=JSON.parse(userStr);
     currentUser=user;
-    currentSession={token,expiresAt:new Date(expires),userId:user.id};
+    const jwt=sessionStorage.getItem('sess_jwt');
+    if(!jwt){sessionStorage.clear();return false;}
+    currentSession={token,expiresAt:new Date(expires),userId:user.id,jwt,jwtExp:Number(sessionStorage.getItem('sess_jwt_exp')||0)};
     return true;
   }catch{return false;}
 }
@@ -1577,7 +1567,10 @@ async function fazerLogin(){
     await new Promise(r=>setTimeout(r,300+Math.random()*200));
 
     // Verificação feita DENTRO do banco — o hash da senha nunca trafega de volta ao navegador
-    const res=await db('rpc/verificar_login_local',{method:'POST',body:JSON.stringify({p_email:email,p_senha_hash:senhaHash})});
+    const rl=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,senhaHash}),cache:'no-store'});
+    if(rl.status!==401&&!rl.ok)throw new Error('login');
+    const auth=rl.ok?await rl.json():null;
+    const res=auth?[auth.user]:null;
     if(!res||!res.length){
       registerFailedAttempt(email);
       erro.textContent='E-mail ou senha incorretos.'; // mensagem genérica
@@ -1588,7 +1581,7 @@ async function fazerLogin(){
     // Login bem-sucedido
     clearAttempts(email);
     currentUser=u;
-    saveSession(u);
+    saveSession(u,auth);
     resetInactivityTimer();
 
     // Registrar log de acesso
@@ -1631,9 +1624,10 @@ async function registrarLog(acao,tabela,detalhes){
   try{
     if(!currentUser)return;
     const payload={usuario_id:currentUser.id,usuario_email:currentUser.email,acao,tabela,detalhes};
+    await garantirJwt();
     await fetch(`${SB}/rest/v1/log_acessos`,{
       method:'POST',
-      headers:{'apikey':SK,'Authorization':`Bearer ${SK}`,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'Authorization':`Bearer ${currentSession.jwt}`,'Content-Type':'application/json','Prefer':'return=minimal'},
       body:JSON.stringify(payload)
     });
   }catch{}
@@ -1676,28 +1670,7 @@ function startAutoRefresh(){
     await loadData();
     const activePage=document.querySelector('.page.active');
     if(activePage&&activePage.id==='page-dashboard')renderDash();
-  },120000); // mantido como rede de segurança; a atualização principal agora é em tempo real (ver initRealtime)
-  initRealtime();
-}
-
-let realtimeChannel=null;
-// Assina eventos em tempo real (INSERT/UPDATE/DELETE) da tabela lancamentos via WebSocket do Supabase.
-// Assim, quando qualquer usuário lança ou exclui um valor, todos os outros usuários conectados
-// veem a atualização automaticamente, sem precisar recarregar a página.
-function initRealtime(){
-  if(realtimeChannel)return; // já inscrito, evita duplicar
-  try{
-    const supa=window.supabase.createClient(SB,SK);
-    realtimeChannel=supa.channel('lancamentos-live')
-      .on('postgres_changes',{event:'*',schema:'public',table:'lancamentos'},async()=>{
-        if(!currentUser)return;
-        await loadData();
-        refreshVisaoAtual();
-      })
-      .subscribe();
-  }catch(e){
-    console.log('Tempo real indisponível, mantendo apenas atualização periódica:',e);
-  }
+  },15000); // atualização periódica (substitui o tempo real do Supabase)
 }
 
 // Atualiza a visualização atualmente aberta na tela, refletindo os dados mais recentes
@@ -1723,7 +1696,6 @@ async function logout(forced=false){
   currentUser=null;
   currentSession=null;
   if(autoRefreshTimer)clearInterval(autoRefreshTimer);
-  if(realtimeChannel){try{realtimeChannel.unsubscribe();}catch(e){} realtimeChannel=null;}
   if(inactivityTimer)clearTimeout(inactivityTimer);
   if(countdownTimer)clearInterval(countdownTimer);
   sessionStorage.clear();
@@ -4709,17 +4681,14 @@ function perfilPodeAcessar(perfil,funcionalidade){
 let fatLoadError=null;
 async function loadFatData(){
   fatLoadError=null;
-  const[rf,rc,re]=await Promise.allSettled([
+  const[rf,rc]=await Promise.allSettled([
     db('faturamentos?select=*,lojas(nome)&order=ano.desc,mes_num.desc'),
-    db('contratos?select=*,lojas(nome)'),
-    db('emails_alerta?select=*&order=email')
+    db('contratos?select=*,lojas(nome)')
   ]);
   if(rf.status==='fulfilled'){S.faturamentos=(rf.value||[]).map(x=>({...x,loja_nome:x.lojas?.nome||''}));}
   else{console.log('Erro ao carregar faturamentos:',rf.reason?.message);fatLoadError=rf.reason?.message||'Erro ao carregar faturamentos';}
   if(rc.status==='fulfilled'){S.contratos=(rc.value||[]).map(x=>({...x,loja_nome:x.lojas?.nome||''}));}
   else{console.log('Erro ao carregar contratos:',rc.reason?.message);fatLoadError=fatLoadError||rc.reason?.message||'Erro ao carregar contratos';}
-  if(re.status==='fulfilled'){S.emailsAlerta=re.value||[];}
-  else{console.log('Erro ao carregar e-mails de alerta:',re.reason?.message);fatLoadError=fatLoadError||re.reason?.message||'Erro ao carregar e-mails de alerta';}
   if(fatLoadError)toast('⚠️ '+fatLoadError);
 }
 
