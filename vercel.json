@@ -1,6 +1,6 @@
 {
   "outputDirectory": ".",
-  "rewrites": [{ "source": "(.*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|jwks\\.json).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",
